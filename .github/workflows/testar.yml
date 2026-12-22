@@ -9,7 +9,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: bash "Instalar no Mac.command"
       - name: O app abriu e os motores carregaram
         run: |
@@ -21,12 +21,14 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - shell: cmd
         run: call "Instalar no Windows.bat" < nul
       - name: O app abriu e os motores carregaram
         shell: pwsh
         run: |
+          # o GitHub fecha os programas ao fim de cada etapa: abre de novo pelo atalho, como uma pessoa faria
+          Start-Process ([Environment]::GetFolderPath('Desktop') + '\KZN Tools.lnk')
           foreach ($i in 1..60) { try { $s = Invoke-RestMethod http://127.0.0.1:47615/api/state; if ($s.engine.ready) { break } } catch {}; Start-Sleep 2 }
           $s | ConvertTo-Json -Depth 5
           Get-Content "$env:LOCALAPPDATA\KZN Tools\*.log"
