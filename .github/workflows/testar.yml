@@ -26,13 +26,6 @@ jobs:
           lsappinfo list | grep -A3 '"KZN Tools" ASN' | tee /tmp/app.txt; grep -q 'br.com.kznstudio.tools' /tmp/app.txt; grep -q 'Applications/KZN Tools.app"' /tmp/app.txt
           curl -s -m 10 http://127.0.0.1:47615/api/show | grep '"shown": true'
           "$HOME/Library/Application Support/KZN Tools/bin/ffmpeg" -hide_banner -encoders | grep -E "libx264|libmp3lame|h264_videotoolbox"
-      - name: foto temporaria
-        if: always()
-        run: |
-          sleep 3; screencapture -x /tmp/a.png; sips -g pixelWidth -g pixelHeight /tmp/a.png
-          sips -s format jpeg -s formatOptions 60 --resampleWidth 1500 /tmp/a.png --out /tmp/a.jpg >/dev/null
-          echo FOTO_INI; base64 -b 3000 -i /tmp/a.jpg; echo FOTO_FIM
-          cat "$HOME/Library/Application Support/KZN Tools/kzn-tools.log"; ls -laR "/Applications/KZN Tools.app" | head -60
   windows:
     runs-on: windows-latest
     timeout-minutes: 15
