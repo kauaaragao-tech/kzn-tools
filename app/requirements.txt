@@ -4,3 +4,4 @@ deno
 imageio-ffmpeg
 pillow
 requests
+pywebview

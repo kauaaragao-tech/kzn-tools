@@ -724,17 +724,24 @@ def version_watch():
 
 
 def state():
-    return {"app": app_state, "settings": settings, "engine": {**engine_state, "ready": engine.is_set()},
+    return {"app": app_state, "window": window is not None, "settings": settings, "engine": {**engine_state, "ready": engine.is_set()},
             "platform": "mac" if MAC else "win" if WIN else "linux"}
 
 
+restarting = False
+
+
 def restart():
+    global restarting
+    restarting = True
     time.sleep(.4)
+    had_window = window is not None
     server.shutdown()
     server.server_close()
     entry = os.path.join(ROOT, "boot.py")
     entry = entry if os.path.exists(entry) else os.path.abspath(__file__)
-    subprocess.Popen([sys.executable, entry, "--no-open"], cwd=ROOT, **NOWIN)
+    # com janela própria, a versão nova abre outra janela; no navegador, a aba só recarrega
+    subprocess.Popen([sys.executable, entry, *([] if had_window else ["--no-open"])], cwd=ROOT, **NOWIN)
     os._exit(0)
 
 
@@ -789,6 +796,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(f.read().replace("__TOKEN__", TOKEN).encode(), ctype="text/html; charset=utf-8")
             if path == "/api/ping":
                 return self.send({"app": "kzn-tools"})
+            if path == "/api/show":
+                return self.send({"shown": show_window()})
             if path == "/api/state":
                 return self.send(state())
             if path == "/api/jobs":
@@ -881,6 +890,95 @@ def open_window(url):
     webbrowser.open(url)
 
 
+window = None  # janela própria do app
+
+
+def busy():
+    return any(j["state"] in ("queued", "running") for j in jobs.values())
+
+
+def show_window():
+    if not window:
+        return False
+    try:
+        window.restore()
+        window.show()
+        if MAC:
+            from AppKit import NSApplication
+            from PyObjCTools import AppHelper
+            AppHelper.callAfter(NSApplication.sharedApplication().activateIgnoringOtherApps_, True)
+    except Exception:
+        traceback.print_exc()
+    return True
+
+
+def load_webview():
+    try:
+        import webview
+    except ImportError:
+        # primeira abertura depois de uma atualização: instala o que falta antes de mostrar a janela
+        try:
+            run_update()
+            import importlib
+            importlib.invalidate_caches()
+            import webview
+        except Exception:
+            traceback.print_exc()
+            return None
+    return webview
+
+
+def native_window(url):
+    """Abre o app na própria janela. Volta False se este computador não der conta."""
+    global window
+    webview = load_webview()
+    if not webview:
+        return False
+    try:
+        if MAC:  # nome e ícone no Dock, no lugar de "Python"
+            from AppKit import NSApplication, NSImage
+            from Foundation import NSBundle
+            info = NSBundle.mainBundle().infoDictionary()
+            info["CFBundleName"] = "KZN Tools"
+            icon = NSImage.alloc().initWithContentsOfFile_(os.path.join(HERE, "icon.icns"))
+            NSApplication.sharedApplication().setApplicationIconImage_(icon)
+        elif WIN:  # agrupa na barra de tarefas como um app separado do Python
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("br.com.kznstudio.tools")
+        w = webview.create_window("KZN Tools", url, width=1120, height=780, min_size=(420, 560),
+                                  background_color="#e4111d", text_select=True)
+
+        def shown():
+            global window
+            window = w
+            if WIN:
+                try:
+                    from System.Drawing import Icon
+                    w.native.Icon = Icon(os.path.join(HERE, "icon.ico"))
+                except Exception:
+                    traceback.print_exc()
+
+        w.events.shown += shown
+        webview.start(gui="edgechromium" if WIN else None, private_mode=False,
+                      storage_path=os.path.join(ROOT, "janela"))
+        return True
+    except Exception:
+        traceback.print_exc()
+        return False
+    finally:
+        window = None
+
+
+def ask_show(port):
+    """Pede para o app que já está aberto trazer a janela para a frente."""
+    try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(f"http://127.0.0.1:{port}/api/show", timeout=3) as r:
+            return json.load(r).get("shown")
+    except Exception:
+        return False
+
+
 def ours(port):
     try:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -904,7 +1002,10 @@ def main():
     server = None
     for port in PORTS:
         if ours(port):
-            return open_window(f"http://127.0.0.1:{port}/") if show else None
+            url = f"http://127.0.0.1:{port}/"
+            if show and not ask_show(port) and not native_window(url):
+                open_window(url)
+            return
         try:
             server = Server(("127.0.0.1", port), Handler)
             break
@@ -917,10 +1018,17 @@ def main():
     threading.Thread(target=load_engine, daemon=True).start()
     threading.Thread(target=idle_watch, daemon=True).start()
     threading.Thread(target=version_watch, daemon=True).start()
-    if show:
-        open_window(f"http://127.0.0.1:{port}/")
+    web = threading.Thread(target=server.serve_forever, daemon=True)
+    web.start()
     try:
-        server.serve_forever()
+        if show:
+            url = f"http://127.0.0.1:{port}/"
+            if native_window(url):  # só volta quando a janela é fechada
+                while busy() or restarting:  # termina os downloads antes de sair
+                    time.sleep(1)
+                return
+            open_window(url)
+        web.join()
         time.sleep(30)  # reiniciando
     except KeyboardInterrupt:
         pass

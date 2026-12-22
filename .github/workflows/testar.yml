@@ -16,6 +16,8 @@ jobs:
           for i in $(seq 60); do S=$(curl -s http://127.0.0.1:47615/api/state || true); case "$S" in *'"ready": true'*) break;; esac; sleep 2; done
           echo "$S"; cat "$HOME/Library/Application Support/KZN Tools/kzn-tools.log"
           echo "$S" | grep '"error": null' | grep '"ready": true'
+          echo "$S" | grep '"window": true'
+          lsappinfo list | grep -i -B1 -A3 "kzn\|python" || true
           "$HOME/Library/Application Support/KZN Tools/bin/ffmpeg" -hide_banner -encoders | grep -E "libx264|libmp3lame|h264_videotoolbox"
   windows:
     runs-on: windows-latest
@@ -32,5 +34,5 @@ jobs:
           foreach ($i in 1..60) { try { $s = Invoke-RestMethod http://127.0.0.1:47615/api/state; if ($s.engine.ready) { break } } catch {}; Start-Sleep 2 }
           $s | ConvertTo-Json -Depth 5
           Get-Content "$env:LOCALAPPDATA\KZN Tools\*.log"
-          if (-not $s.engine.ready -or $s.engine.error) { exit 1 }
+          if (-not $s.engine.ready -or $s.engine.error -or -not $s.window) { exit 1 }
           if (-not (Test-Path ([Environment]::GetFolderPath('Desktop') + '\KZN Tools.lnk'))) { exit 1 }
