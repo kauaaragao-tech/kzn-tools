@@ -1,6 +1,7 @@
 name: Testar instalação
 on:
   push:
+    branches: [main]
   pull_request:
 permissions:
   contents: read
@@ -16,6 +17,9 @@ jobs:
           for i in $(seq 60); do S=$(curl -s http://127.0.0.1:47615/api/state || true); case "$S" in *'"ready": true'*) break;; esac; sleep 2; done
           echo "$S"; cat "$HOME/Library/Application Support/KZN Tools/kzn-tools.log"
           echo "$S" | grep '"error": null' | grep '"ready": true'
+          echo "$S" | grep '"window": true'
+          lsappinfo list | grep '"KZN Tools" ASN' 
+          curl -s -m 10 http://127.0.0.1:47615/api/show | grep '"shown": true'
           "$HOME/Library/Application Support/KZN Tools/bin/ffmpeg" -hide_banner -encoders | grep -E "libx264|libmp3lame|h264_videotoolbox"
   windows:
     runs-on: windows-latest
@@ -26,11 +30,22 @@ jobs:
         run: call "Instalar no Windows.bat" < nul
       - name: O app abriu e os motores carregaram
         shell: pwsh
+        timeout-minutes: 8
         run: |
-          # o GitHub fecha os programas ao fim de cada etapa: abre de novo pelo atalho, como uma pessoa faria
-          Start-Process ([Environment]::GetFolderPath('Desktop') + '\KZN Tools.lnk')
-          foreach ($i in 1..60) { try { $s = Invoke-RestMethod http://127.0.0.1:47615/api/state; if ($s.engine.ready) { break } } catch {}; Start-Sleep 2 }
-          $s | ConvertTo-Json -Depth 5
-          Get-Content "$env:LOCALAPPDATA\KZN Tools\*.log"
-          if (-not $s.engine.ready -or $s.engine.error) { exit 1 }
-          if (-not (Test-Path ([Environment]::GetFolderPath('Desktop') + '\KZN Tools.lnk'))) { exit 1 }
+          # o GitHub fecha os programas ao fim de cada etapa: abre de novo pelo atalho, como uma pessoa faria.
+          # Repete para pegar travamento que só acontece de vez em quando.
+          $k = "$env:LOCALAPPDATA\KZN Tools"; $lnk = [Environment]::GetFolderPath('Desktop') + '\KZN Tools.lnk'
+          $api = 'http://127.0.0.1:47615/api'
+          foreach ($n in 1..8) {
+            Start-Process $lnk; $s = $null; $t = Get-Date
+            while (((Get-Date) - $t).TotalSeconds -lt 60) {
+              try { $s = Invoke-RestMethod "$api/state" -TimeoutSec 5; if ($s.engine.ready -and $s.window) { break } } catch {}
+              Start-Sleep 1
+            }
+            $shown = $null; try { $shown = (Invoke-RestMethod "$api/show" -TimeoutSec 10).shown } catch {}
+            "abertura $n : janela=$($s.window) motores=$($s.engine.ready) erro=$($s.engine.error) trazer-para-frente=$shown em $([int]((Get-Date) - $t).TotalSeconds)s"
+            if (-not $s.engine.ready -or $s.engine.error -or -not $s.window -or -not $shown) {
+              Get-ChildItem $k -Filter *.log | ForEach-Object { $_.Name; Get-Content $_ }; exit 1
+            }
+            Get-Process pythonw -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
+          }
