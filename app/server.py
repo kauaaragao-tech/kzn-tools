@@ -951,15 +951,10 @@ def native_window(url):
         def shown():
             global window
             window = w
-            if WIN:
-                try:
-                    from System.Drawing import Icon
-                    w.native.Icon = Icon(os.path.join(HERE, "icon.ico"))
-                except Exception:
-                    traceback.print_exc()
 
         w.events.shown += shown
         webview.start(gui="edgechromium" if WIN else None, private_mode=False,
+                      icon=os.path.join(HERE, "icon.ico") if WIN else None,
                       storage_path=os.path.join(ROOT, "janela"))
         return True
     except Exception:
