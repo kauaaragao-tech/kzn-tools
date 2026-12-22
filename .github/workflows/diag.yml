@@ -1,0 +1,23 @@
+name: diag
+on: {push: {branches: [corrige-windows]}}
+jobs:
+  w:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - shell: cmd
+        run: call "Instalar no Windows.bat" < nul
+      - shell: pwsh
+        run: |
+          $k="$env:LOCALAPPDATA\KZN Tools"
+          Get-ChildItem $k -Force | Format-Table Name,Length
+          Get-Process *python* | Format-Table Id,Path
+          Get-Content "$k\venv\pyvenv.cfg"
+          $l=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\KZN Tools.lnk'); "$($l.TargetPath) | $($l.Arguments) | $($l.WorkingDirectory)"
+          "--- python.exe boot"; $p=Start-Process "$k\venv\Scripts\python.exe" -ArgumentList "`"$k\boot.py`"","--no-open" -PassThru -NoNewWindow -RedirectStandardError e.txt -RedirectStandardOutput o.txt
+          Start-Sleep 25; Get-Content e.txt,o.txt; try { (Invoke-WebRequest http://127.0.0.1:47615/api/state).Content } catch { "$_" }
+          Get-Process *python* | Stop-Process -Force; Start-Sleep 2
+          "--- atalho"; Start-Process ([Environment]::GetFolderPath('Desktop')+'\KZN Tools.lnk'); Start-Sleep 25
+          Get-Process *python* | Format-Table Id,Path
+          Get-ChildItem $k -Force -Filter *.log | % { $_.Name; Get-Content $_ }; try { (Invoke-WebRequest http://127.0.0.1:47615/api/state).Content } catch { "$_" }
