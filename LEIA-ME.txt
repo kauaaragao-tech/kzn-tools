@@ -15,7 +15,7 @@ INSTALAR NO WINDOWS
 4. O atalho fica na Área de Trabalho.
 
 USAR
-Cole o link, escolha o formato e clique em Baixar.
+Abra "Baixar por link", cole o link, escolha o formato e clique em Baixar.
 Os arquivos vão para Downloads/KZN Tools. Dá para mudar em Ajustes.
 
 INSTAGRAM

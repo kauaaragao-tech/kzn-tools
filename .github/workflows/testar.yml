@@ -7,7 +7,11 @@ permissions:
   contents: read
 jobs:
   mac:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
@@ -18,7 +22,8 @@ jobs:
           echo "$S"; cat "$HOME/Library/Application Support/KZN Tools/kzn-tools.log"
           echo "$S" | grep '"error": null' | grep '"ready": true'
           echo "$S" | grep '"window": true'
-          lsappinfo list | grep '"KZN Tools" ASN' 
+          # o processo precisa ser o próprio KZN Tools.app, senão o Dock fica sem ícone
+          lsappinfo list | grep -A3 '"KZN Tools" ASN' | tee /tmp/app.txt; grep -q 'br.com.kznstudio.tools' /tmp/app.txt; grep -q 'Applications/KZN Tools.app"' /tmp/app.txt
           curl -s -m 10 http://127.0.0.1:47615/api/show | grep '"shown": true'
           "$HOME/Library/Application Support/KZN Tools/bin/ffmpeg" -hide_banner -encoders | grep -E "libx264|libmp3lame|h264_videotoolbox"
   windows:

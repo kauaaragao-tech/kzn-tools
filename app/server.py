@@ -12,6 +12,9 @@ STAMP = os.path.join(ROOT, ".atualizado")
 TMP = os.path.join(ROOT, "tmp")
 MAC, WIN = sys.platform == "darwin", os.name == "nt"
 NOWIN = {"creationflags": 0x08000000} if WIN else {}
+# o Python da instalação; no Mac o app roda por uma cópia dentro do KZN Tools.app
+PY = os.path.join(ROOT, "venv", "bin", "python")
+PY = PY if MAC and os.path.exists(PY) else sys.executable
 TOKEN = secrets.token_urlsafe(24)
 PORTS = range(47615, 47625)
 TIERS = [(2160, "4K"), (1440, "2K"), (1080, "Full HD"), (720, "HD"), (480, "SD"), (360, "360p")]
@@ -71,7 +74,7 @@ def run_update():
     uv = os.path.join(ROOT, "bin", "uv.exe" if WIN else "uv")
     if not os.path.exists(uv):
         return False
-    r = subprocess.run([uv, "pip", "install", "-U", "--python", sys.executable, "-r",
+    r = subprocess.run([uv, "pip", "install", "-U", "--python", PY, "-r",
                         os.path.join(HERE, "requirements.txt")],
                        capture_output=True, timeout=240, **NOWIN)
     if r.returncode == 0:
@@ -136,7 +139,7 @@ def ydl_opts(cookies=False, **extra):
          "noplaylist": True, "playlist_items": "1:40", "ffmpeg_location": FFMPEG,
          "retries": 5, "fragment_retries": 5, "concurrent_fragment_downloads": 4,
          "socket_timeout": 25, "color": "never"}
-    deno = os.path.join(os.path.dirname(sys.executable), "deno.exe" if WIN else "deno")
+    deno = os.path.join(os.path.dirname(PY), "deno.exe" if WIN else "deno")
     deno = deno if os.path.exists(deno) else shutil.which("deno")
     if deno:
         o["js_runtimes"] = {"deno": {"path": deno}}
@@ -741,7 +744,7 @@ def restart():
     entry = os.path.join(ROOT, "boot.py")
     entry = entry if os.path.exists(entry) else os.path.abspath(__file__)
     # com janela própria, a versão nova abre outra janela; no navegador, a aba só recarrega
-    subprocess.Popen([sys.executable, entry, *([] if had_window else ["--no-open"])], cwd=ROOT, **NOWIN)
+    subprocess.Popen([PY, entry, *([] if had_window else ["--no-open"])], cwd=ROOT, **NOWIN)
     os._exit(0)
 
 
@@ -940,17 +943,22 @@ def native_window(url):
             from Foundation import NSBundle
             info = NSBundle.mainBundle().infoDictionary()
             info["CFBundleName"] = "KZN Tools"
-            icon = NSImage.alloc().initWithContentsOfFile_(os.path.join(HERE, "icon.icns"))
-            NSApplication.sharedApplication().setApplicationIconImage_(icon)
+
+            def dock_icon():
+                icon = NSImage.alloc().initWithContentsOfFile_(os.path.join(HERE, "icon.png"))
+                NSApplication.sharedApplication().setApplicationIconImage_(icon)
         elif WIN:  # agrupa na barra de tarefas como um app separado do Python
             import ctypes
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("br.com.kznstudio.tools")
         w = webview.create_window("KZN Tools", url, width=1120, height=780, min_size=(420, 560),
-                                  background_color="#e4111d", text_select=True)
+                                  background_color="#08080a", text_select=True)
 
         def shown():
             global window
             window = w
+            if MAC:  # só pega depois que o app já está no Dock
+                from PyObjCTools import AppHelper
+                AppHelper.callAfter(dock_icon)
 
         w.events.shown += shown
         webview.start(gui="edgechromium" if WIN else None, private_mode=False,
@@ -991,15 +999,69 @@ def idle_watch():
             os._exit(0)
 
 
+def mac_bundle():
+    """Prepara o KZN Tools.app para o próprio processo rodar de dentro dele: é assim que o Mac
+    mostra o nome e o ícone certos no Dock. Devolve o executável, ou None se não der."""
+    real, ver = os.path.realpath(PY), f"python{sys.version_info[0]}.{sys.version_info[1]}"
+    site = os.path.join(ROOT, "venv", "lib", ver, "site-packages")
+    if not os.path.isdir(site):
+        return None
+    home = os.path.dirname(real)
+    for base in ("/Applications", os.path.expanduser("~/Applications")):
+        app = os.path.join(base, "KZN Tools.app", "Contents")
+        if not os.path.isfile(os.path.join(app, "Info.plist")):
+            continue
+        try:
+            exe = os.path.join(app, "MacOS", "KZN Tools")
+            mark = os.path.join(app, "Resources", "versao")
+            want = f"{app_state['version']} {real} {os.path.getmtime(real)}"
+            have = ""
+            if os.path.exists(mark):
+                with open(mark, encoding="utf-8") as f:
+                    have = f.read()
+            if have != want or not os.path.exists(exe):
+                libs = os.path.join(app, "lib", ver)
+                os.makedirs(libs, exist_ok=True)
+                link = os.path.join(libs, "site-packages")
+                if os.path.lexists(link):
+                    os.remove(link)
+                os.symlink(site, link)
+                for n in os.listdir(os.path.join(os.path.dirname(home), "lib")):
+                    if n.startswith("libpython") and not os.path.lexists(os.path.join(app, "lib", n)):
+                        os.symlink(os.path.join(os.path.dirname(home), "lib", n), os.path.join(app, "lib", n))
+                with open(os.path.join(app, "pyvenv.cfg"), "w", encoding="utf-8") as f:
+                    f.write(f"home = {home}\ninclude-system-site-packages = false\n")
+                with open(real, "rb") as a, open(exe + ".novo", "wb") as b:
+                    shutil.copyfileobj(a, b)
+                os.chmod(exe + ".novo", 0o755)
+                os.replace(exe + ".novo", exe)
+                with open(os.path.join(HERE, "icon.icns"), "rb") as a, \
+                        open(os.path.join(app, "Resources", "icon.icns"), "wb") as b:
+                    shutil.copyfileobj(a, b)
+                os.utime(os.path.dirname(app))  # o Finder relê o ícone
+                ok = subprocess.run([exe, "-c", "import webview, yt_dlp, AppKit"], capture_output=True, timeout=60)
+                if ok.returncode:
+                    print("app do Mac:", ok.stderr.decode("utf-8", "replace")[-400:], file=sys.stderr)
+                    os.remove(exe)
+                    return None
+                with open(mark, "w", encoding="utf-8") as f:
+                    f.write(want)
+            return exe
+        except (OSError, subprocess.SubprocessError):
+            traceback.print_exc()
+    return None
+
+
 def use_app_name():
-    """O Mac usa o nome do executável no Dock e no menu: roda o Python por um atalho chamado KZN Tools."""
-    named = os.path.join(os.path.dirname(sys.executable), "KZN Tools")
     if not MAC or os.path.basename(sys.executable) == "KZN Tools" or sys.prefix == sys.base_prefix:
         return
+    exe = mac_bundle()
     try:
-        if not os.path.exists(named):
-            os.symlink(os.path.basename(sys.executable), named)
-        os.execv(named, [named, os.path.abspath(__file__), *sys.argv[1:]])
+        if not exe:  # plano B: ao menos o nome certo
+            exe = os.path.join(os.path.dirname(PY), "KZN Tools")
+            if not os.path.exists(exe):
+                os.symlink(os.path.basename(PY), exe)
+        os.execv(exe, [exe, os.path.abspath(__file__), *sys.argv[1:]])
     except OSError:
         traceback.print_exc()
 
