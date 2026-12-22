@@ -8,33 +8,49 @@
 <link rel="stylesheet" href="/app.css">
 <script>window.KZN = "__TOKEN__"</script>
 </head>
-<body class="idle">
-<div class="band">
+<body class="idle" data-view="hub">
+
+<section class="hub" id="hub" aria-label="Ferramentas">
   <header>
     <div class="brand"><img src="/kzn.png" alt="KZN" width="338" height="88"><span>Tools</span></div>
     <div class="tools">
-      <button class="ghost" id="openFolder">Abrir pasta</button>
-      <button class="ghost" id="openSettings">Ajustes</button>
+      <button class="ghost" data-act="folder">Abrir pasta</button>
+      <button class="ghost" data-act="settings">Ajustes</button>
     </div>
   </header>
-  <div class="ask">
-    <h1>Cole o link. O resto é com a gente.</h1>
-    <form id="form" class="field">
-      <input id="url" type="text" inputmode="url" autocomplete="off" spellcheck="false" autofocus
-        placeholder="Link do vídeo, post ou reel" aria-label="Link do vídeo, post ou reel">
-      <button type="submit">Buscar</button>
-    </form>
-    <p class="help">Funciona com YouTube, Instagram e Pinterest. Pode colar vários links de uma vez.</p>
+  <h1>Escolha uma ferramenta</h1>
+  <ul class="tiles" id="tiles"></ul>
+</section>
+
+<section class="link" id="link" aria-label="Baixar por link" hidden>
+  <div class="band">
+    <header>
+      <button class="ghost back" data-act="hub"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l-6 6 6 6"/></svg>Ferramentas</button>
+      <div class="tools">
+        <button class="ghost" data-act="folder">Abrir pasta</button>
+        <button class="ghost" data-act="settings">Ajustes</button>
+      </div>
+    </header>
+    <div class="ask">
+      <h1>Cole o link. O resto é com a gente.</h1>
+      <form id="form" class="field">
+        <input id="url" type="text" inputmode="url" autocomplete="off" spellcheck="false"
+          placeholder="Link do vídeo, post ou reel" aria-label="Link do vídeo, post ou reel">
+        <button type="submit">Buscar</button>
+      </form>
+      <p class="help">Funciona com YouTube, Instagram e Pinterest. Pode colar vários links de uma vez.</p>
+    </div>
   </div>
-</div>
-<main>
-  <div class="batch" id="news" hidden><span>Saiu uma versão nova do KZN Tools.</span><button class="soft" id="newsGo">Atualizar agora</button></div>
-  <div class="batch" id="batch" hidden>
-    <span id="batchText"></span>
-    <button class="red small" id="batchGo">Baixar todos</button>
-  </div>
-  <ul id="list" aria-live="polite"></ul>
-</main>
+  <main>
+    <div class="batch" id="batch" hidden>
+      <span id="batchText"></span>
+      <button class="red small" id="batchGo">Baixar todos</button>
+    </div>
+    <ul id="list" aria-live="polite"></ul>
+  </main>
+</section>
+
+<div class="news" id="news" role="status" hidden><span>Saiu uma versão nova do KZN Tools.</span><button class="red small" id="newsGo">Atualizar agora</button></div>
 
 <dialog id="settings" aria-labelledby="setTitle">
   <form method="dialog">
@@ -46,7 +62,7 @@
       <option value="">Não usar</option><option value="chrome">Chrome</option><option value="safari">Safari</option>
       <option value="firefox">Firefox</option><option value="edge">Edge</option><option value="brave">Brave</option><option value="opera">Opera</option>
     </select>
-    <p class="note" id="browserNote">O Instagram quase sempre exige login. Escolha o navegador em que a conta já está aberta. O login é lido aqui no seu computador e só vai para o próprio site.</p>
+    <p class="note">O Instagram quase sempre exige login. Escolha o navegador em que a conta já está aberta. O login é lido aqui no seu computador e só vai para o próprio site.</p>
     <label class="check"><input id="compat" type="checkbox"><span><b>Vídeo que abre em qualquer editor</b>
       Converte 2K e 4K para H.264, o formato que Premiere, CapCut e QuickTime abrem sem erro. Demora um pouco mais.</span></label>
     <p class="msg" id="setMsg" role="status"></p>
@@ -56,6 +72,7 @@
     </div>
   </form>
 </dialog>
+<script src="/hub.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

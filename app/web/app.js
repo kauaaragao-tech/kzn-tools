@@ -29,7 +29,7 @@ const links = t => [...new Set((t.match(/https?:\/\/[^\s<>"']+/g) || t.match(/(?
 function add(text) {
   const found = links(text)
   const urls = found.length ? found : text.trim() ? [text.trim()] : []
-  if (!urls.length) return $('#url').focus()
+  if (!urls.length) { shake($('#form')); return $('#url').focus() }
   document.body.classList.remove('idle')
   $('#url').value = ''
   for (const url of urls.slice(0, 30).reverse()) {
@@ -39,6 +39,7 @@ function add(text) {
     li.dataset.key = c.key
     $('#list').prepend(li)
     look(c)
+    play(li, [{ opacity: 0, transform: 'translateY(-34px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 480 })
   }
 }
 
@@ -67,19 +68,31 @@ $('#form').onsubmit = e => { e.preventDefault(); add($('#url').value) }
 addEventListener('paste', e => {
   if ($('#settings').open) return
   const t = e.clipboardData.getData('text')
-  if (links(t).length) { e.preventDefault(); add(t) }
+  if (links(t).length) { e.preventDefault(); go('link').then(() => add(t)) }
 })
 addEventListener('dragover', e => e.preventDefault())
-addEventListener('drop', e => { e.preventDefault(); const t = e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text'); if (links(t).length) add(t) })
+addEventListener('drop', e => { e.preventDefault(); const t = e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text'); if (links(t).length) go('link').then(() => add(t)) })
 
 /* ---------- desenho ---------- */
 const seg = (name, opts, cls = '', label = '') => `<div class="seg ${cls}" role="group" aria-label="${label}">` + opts.map(o =>
-  `<button type="button" data-set="${name}" data-v="${o.v}" aria-pressed="${!!o.on}" ${o.off ? 'disabled' : ''}>${o.t}${o.s ? `<small>${o.s}</small>` : ''}</button>`).join('') + '</div>'
+  `<button type="button" data-set="${name}" data-v="${o.v}" aria-pressed="${!!o.on}" ${o.off ? 'disabled' : ''}><span>${o.t}${o.s ? `<small>${o.s}</small>` : ''}</span></button>`).join('') + '<i class="pill"></i></div>'
+
+/* a marcação branca desliza da opção antiga para a nova */
+const spot = g => { const b = g.querySelector('[aria-pressed=true]'); return b && { x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight } }
+const frame = r => ({ transform: `translate(${r.x}px,${r.y}px)`, width: r.w + 'px', height: r.h + 'px' })
+const pills = (root, old = {}) => root.querySelectorAll('.seg').forEach(g => {
+  const p = g.querySelector('.pill'), to = spot(g), was = old[g.querySelector('button').dataset.set]
+  p.hidden = !to; if (!to) return
+  Object.assign(p.style, frame(to))
+  if (was && (was.x !== to.x || was.y !== to.y)) play(p, [frame(was), frame(to)], { duration: 340 })
+})
+addEventListener('resize', () => pills(document))
 
 function draw(c) {
   const li = document.querySelector(`[data-key="${c.key}"]`)
   if (!li) return
-  const act = document.activeElement
+  const act = document.activeElement, tall = li.offsetHeight, stage = c.st + (c.job?.state || '')
+  const old = {}; li.querySelectorAll('.seg').forEach(g => { old[g.querySelector('button').dataset.set] = spot(g) })
   const keep = li.contains(act) && act.dataset.set ? `[data-set="${act.dataset.set}"][data-v="${act.dataset.v}"]` : null
   const close = `<button class="x" data-do="remove" aria-label="Tirar da lista">${X}</button>`
   if (c.st === 'wait') {
@@ -90,7 +103,17 @@ function draw(c) {
     li.innerHTML = `<div class="info"><div><div class="err">${esc(c.err.error)}</div><div class="dim">${esc(c.url)}</div></div>
       <div class="act">${c.err.action ? '<button class="red small" data-do="settings">Abrir ajustes</button>' : ''}<button class="soft" data-do="retry">Tentar de novo</button></div></div>${close}`
   } else c.d.kind === 'video' ? drawVideo(c, li, close) : drawGallery(c, li, close)
+  pills(li, old)
+  if (stage !== c.stage) {              // mudou de etapa: o cartão se ajusta e mostra o que aconteceu
+    if (c.stage && tall && li.offsetHeight !== tall) play(li, [{ height: tall + 'px', overflow: 'hidden' }, { height: li.offsetHeight + 'px', overflow: 'hidden' }], { duration: 460 })
+    if (c.stage === 'wait' && c.st === 'ready') li.querySelectorAll('.pic,.info>*').forEach((x, i) => play(x, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: i * 45, fill: 'backwards' }))
+    if (stage === 'fail' || c.job?.state === 'error') shake(li)
+    li.classList.toggle('fresh', c.job?.state === 'done')
+    li.classList.toggle('begin', c.job?.state === 'queued')
+    c.stage = stage
+  }
   if (keep) li.querySelector(keep)?.focus()
+  tileText()
   batch()
 }
 
@@ -139,6 +162,13 @@ function foot(c, label, side, off) {
 }
 const phase = j => j.phase + (j.speed ? `, ${mb(j.speed)}/s` : '') + (j.eta > 2 ? `, falta ${clock(j.eta)}` : '')
 
+/* no hub, a peça avisa o que está baixando */
+function tileText() {
+  const n = cards.filter(c => ['queued', 'running'].includes(c.job?.state)).length, el = $('#tileText')
+  const t = n ? `${n === 1 ? '1 download' : n + ' downloads'} em andamento` : el.dataset.text
+  if (el.textContent !== t) el.textContent = t
+}
+
 function batch() {
   const r = cards.filter(c => c.st === 'ready' && !c.job && (!c.sel || c.sel.size))
   $('#batch').hidden = r.length < 2
@@ -148,21 +178,26 @@ function batch() {
 /* ---------- ações ---------- */
 $('#list').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return
-  const c = cards.find(x => x.key === b.closest('li').dataset.key)
+  const c = cards.find(x => x.key === b.closest('li').dataset.key); if (!c) return
   const { set, v } = b.dataset
   if (set) {
     if (set === 'sel') { const i = +v; c.sel.has(i) ? c.sel.delete(i) : c.sel.add(i) }
     else if (set === 'q') { c.q = lastQ = +v }
     else { c[set] = v; if (set === 'type' && v !== 'image') lastType = v }
     try { localStorage.kznQ = lastQ; localStorage.kznType = lastType } catch {}
-    return draw(c)
+    draw(c)
+    if (set === 'sel') play(document.querySelector(`[data-key="${c.key}"] [data-set=sel][data-v="${v}"]`), [{ transform: 'scale(.94)' }, { transform: 'none' }], { duration: 380, easing: SPRING })
+    return
   }
   switch (b.dataset.do) {
     case 'remove':
       if (c.job && ['queued', 'running'].includes(c.job.state)) api('cancel', { job: c.job.id }).catch(() => {})
       cards.splice(cards.indexOf(c), 1); if (queue.includes(c)) queue.splice(queue.indexOf(c), 1)
-      b.closest('li').remove(); batch()
-      if (!cards.length) document.body.classList.add('idle')
+      { const li = b.closest('li'), end = () => { li.remove(); if (!cards.length) document.body.classList.add('idle') }
+        li.removeAttribute('data-key')
+        const a = play(li, [{ height: li.offsetHeight + 'px', opacity: 1, overflow: 'hidden' }, { height: 0, opacity: 0, paddingTop: 0, paddingBottom: 0, marginBottom: '-14px', transform: 'scale(.97)', overflow: 'hidden' }], { duration: 280, easing: 'ease-in-out' })
+        a ? a.onfinish = end : end() }
+      batch(); tileText()
       $('#url').focus(); break
     case 'retry': look(c); break
     case 'settings': openSettings(); break
@@ -209,8 +244,9 @@ async function poll() {
 /* ---------- ajustes ---------- */
 function fill(s) { conf = s; $('#version').textContent = 'Versão ' + s.app.version; $('#folder').value = s.settings.folder; $('#browser').value = s.settings.browser; $('#compat').checked = s.settings.compat }
 async function openSettings() { try { fill(await api('state')) } catch {} $('#setMsg').textContent = ''; $('#settings').showModal() }
-$('#openSettings').onclick = openSettings
-$('#openFolder').onclick = () => api('reveal', {}).catch(() => {})
+const ACTS = { settings: openSettings, folder: () => api('reveal', {}).catch(() => {}), hub: () => go('hub') }
+document.querySelectorAll('[data-act]').forEach(b => { b.onclick = () => ACTS[b.dataset.act]() })
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#settings').open && document.body.dataset.view !== 'hub' && !$('#url').value) go('hub') })
 $('#settings').onclick = e => { if (e.target === e.currentTarget) e.currentTarget.close() }
 $('#pick').onclick = async () => { try { const s = await api('pick-folder', {}); conf = s; $('#folder').value = s.settings.folder } catch (e) { $('#setMsg').textContent = e.error } }
 $('#settings form').onsubmit = e => { e.preventDefault(); $('#save').click() }
