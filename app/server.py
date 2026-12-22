@@ -996,9 +996,24 @@ def idle_watch():
             os._exit(0)
 
 
+def use_app_name():
+    """O Mac usa o nome do executável no Dock e no menu: roda o Python por um atalho chamado KZN Tools."""
+    named = os.path.join(os.path.dirname(sys.executable), "KZN Tools")
+    if not MAC or os.path.basename(sys.executable) == "KZN Tools" or sys.prefix == sys.base_prefix:
+        return
+    try:
+        if not os.path.exists(named):
+            os.symlink(os.path.basename(sys.executable), named)
+        os.execv(named, [named, os.path.abspath(__file__), *sys.argv[1:]])
+    except OSError:
+        traceback.print_exc()
+
+
 def main():
     global server
     show = "--no-open" not in sys.argv
+    if show:
+        use_app_name()
     server = None
     for port in PORTS:
         if ours(port):

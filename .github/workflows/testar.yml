@@ -17,7 +17,7 @@ jobs:
           echo "$S"; cat "$HOME/Library/Application Support/KZN Tools/kzn-tools.log"
           echo "$S" | grep '"error": null' | grep '"ready": true'
           echo "$S" | grep '"window": true'
-          lsappinfo list | grep -i -B1 -A3 "kzn\|python" || true
+          lsappinfo list | grep '"KZN Tools" ASN' 
           "$HOME/Library/Application Support/KZN Tools/bin/ffmpeg" -hide_banner -encoders | grep -E "libx264|libmp3lame|h264_videotoolbox"
   windows:
     runs-on: windows-latest
