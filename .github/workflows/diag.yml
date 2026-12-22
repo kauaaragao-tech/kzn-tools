@@ -1,0 +1,22 @@
+name: diag
+on: {push: {branches: [corrige-windows]}}
+jobs:
+  w:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: |
+          irm https://raw.githubusercontent.com/kauaaragao-tech/kzn-tools/main/instalar.ps1 | iex
+          Start-Process ([Environment]::GetFolderPath('Desktop')+'\KZN Tools.lnk'); python diag.py
+          Get-Content "$env:LOCALAPPDATA\KZN Tools\*.log" | Select -Last 40
+          exit 0
+  m:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -fsSL https://raw.githubusercontent.com/kauaaragao-tech/kzn-tools/main/instalar.sh | bash
+          python3 diag.py; tail -40 "$HOME/Library/Application Support/KZN Tools/kzn-tools.log"
