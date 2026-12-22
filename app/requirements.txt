@@ -1,0 +1,6 @@
+yt-dlp[default,curl-cffi]
+gallery-dl
+deno
+imageio-ffmpeg
+pillow
+requests

@@ -1,0 +1,31 @@
+KZN TOOLS
+
+INSTALAR NO MAC
+1. Descompacte o zip.
+2. Abra o Terminal, digite  bash  e um espaço.
+3. Arraste o arquivo "Instalar no Mac.command" para o Terminal e aperte Enter.
+4. O KZN Tools abre sozinho e fica em Aplicativos.
+(Dar dois cliques no instalador também funciona, mas o macOS pode bloquear
+por ser um arquivo sem assinatura da Apple.)
+
+INSTALAR NO WINDOWS
+1. Botão direito no zip, "Extrair tudo".
+2. Dois cliques em "Instalar no Windows.bat".
+3. Se aparecer o aviso azul, clique em "Mais informações" e "Executar assim mesmo".
+4. O atalho fica na Área de Trabalho.
+
+USAR
+Cole o link, escolha o formato e clique em Baixar.
+Os arquivos vão para Downloads/KZN Tools. Dá para mudar em Ajustes.
+
+INSTAGRAM
+Quase sempre pede login. Em Ajustes, escolha o navegador em que o Instagram
+já está aberto. No Mac, o Chrome pede a senha do computador uma vez: clique em
+"Sempre permitir". No Windows, use o Firefox.
+Prefira uma conta secundária: o Instagram pode limitar contas que baixam muito.
+
+PAROU DE FUNCIONAR?
+Os sites mudam com frequência. Abra Ajustes e clique em "Buscar atualizações".
+Versões novas do KZN Tools chegam sozinhas quando você abre o app.
+
+Baixe só o que for seu, do cliente, ou que vocês tenham autorização para usar.

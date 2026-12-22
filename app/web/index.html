@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KZN Tools</title>
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/app.css">
+<script>window.KZN = "__TOKEN__"</script>
+</head>
+<body class="idle">
+<div class="band">
+  <header>
+    <div class="brand"><img src="/kzn.png" alt="KZN" width="338" height="88"><span>Tools</span></div>
+    <div class="tools">
+      <button class="ghost" id="openFolder">Abrir pasta</button>
+      <button class="ghost" id="openSettings">Ajustes</button>
+    </div>
+  </header>
+  <div class="ask">
+    <h1>Cole o link. O resto é com a gente.</h1>
+    <form id="form" class="field">
+      <input id="url" type="text" inputmode="url" autocomplete="off" spellcheck="false" autofocus
+        placeholder="Link do vídeo, post ou reel" aria-label="Link do vídeo, post ou reel">
+      <button type="submit">Buscar</button>
+    </form>
+    <p class="help">Funciona com YouTube, Instagram e Pinterest. Pode colar vários links de uma vez.</p>
+  </div>
+</div>
+<main>
+  <div class="batch" id="news" hidden><span>Saiu uma versão nova do KZN Tools.</span><button class="soft" id="newsGo">Atualizar agora</button></div>
+  <div class="batch" id="batch" hidden>
+    <span id="batchText"></span>
+    <button class="red small" id="batchGo">Baixar todos</button>
+  </div>
+  <ul id="list" aria-live="polite"></ul>
+</main>
+
+<dialog id="settings" aria-labelledby="setTitle">
+  <form method="dialog">
+    <h2 id="setTitle">Ajustes</h2><span class="dim" id="version"></span>
+    <label for="folder">Salvar em</label>
+    <div class="line"><input id="folder" type="text" spellcheck="false"><button type="button" class="soft" id="pick">Escolher</button></div>
+    <label for="browser">Usar o login do navegador</label>
+    <select id="browser">
+      <option value="">Não usar</option><option value="chrome">Chrome</option><option value="safari">Safari</option>
+      <option value="firefox">Firefox</option><option value="edge">Edge</option><option value="brave">Brave</option><option value="opera">Opera</option>
+    </select>
+    <p class="note" id="browserNote">O Instagram quase sempre exige login. Escolha o navegador em que a conta já está aberta. O login é lido aqui no seu computador e só vai para o próprio site.</p>
+    <label class="check"><input id="compat" type="checkbox"><span><b>Vídeo que abre em qualquer editor</b>
+      Converte 2K e 4K para H.264, o formato que Premiere, CapCut e QuickTime abrem sem erro. Demora um pouco mais.</span></label>
+    <p class="msg" id="setMsg" role="status"></p>
+    <div class="foot">
+      <button type="button" class="soft" id="update">Buscar atualizações</button>
+      <button type="button" class="red small" id="save">Salvar ajustes</button>
+    </div>
+  </form>
+</dialog>
+<script src="/app.js"></script>
+</body>
+</html>
